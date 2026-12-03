@@ -5,7 +5,7 @@ const ID=/^[0-9a-f]{32}$/;
 const failure=(status,message)=>new Response(JSON.stringify({error:message}),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
 export class PrivateMatch {
  constructor(ctx,env){this.ctx=ctx;this.env=env;this.store=new DurableMatchStore(ctx.storage);}
- fetch(request){return createMatchApi({store:this.store,validWord})(request);}
+ fetch(request){return createMatchApi({store:this.store,validWord,allocateId:()=>request.headers.get('x-jargon-route-id')||''})(request);}
 }
 export default {async fetch(request,env){
  const url=new URL(request.url);
