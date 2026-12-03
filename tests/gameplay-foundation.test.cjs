@@ -1,0 +1,11 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const vm=require('node:vm');const path=require('node:path');
+const root=path.join(__dirname,'..');const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const script=html.match(/<script>\s*([\s\S]*?)<\/script>/)[1].split('// ===== Browser UI =====')[0];
+const ctx=vm.createContext({});for(let i=1;i<=6;i++)vm.runInContext(fs.readFileSync(path.join(root,'dictionary','enable-'+i+'.js'),'utf8'),ctx);
+vm.runInContext(script,ctx);
+const run=s=>vm.runInContext(s,ctx);
+test('all source words loaded; board length filter, valid and invalid words',()=>{assert.equal(run('ENABLE_READY'),true);assert.equal(run('enableWords.size'),172823);assert.equal(run("validWord('aardvark')"),true);assert.equal(run("validWord('ZZZZZZZZ')"),false);assert.equal(run("validWord('A')"),false);});
+test('preview uses commit score without mutating game',()=>{assert.equal(run(`(()=>{let s=createGame(()=>.5,DICTIONARY_VERSION);s.racks[0]=[{id:1001,letter:'A',points:1,blank:false},{id:1002,letter:'T',points:1,blank:false}];let p=[{row:7,col:7,tileId:1001},{row:7,col:8,tileId:1002}];let before=JSON.stringify(s);let v=previewMove(s,p);let r=play(s,{kind:'play',placements:p},validWord,()=>.5);return v.status==='valid'&&v.score===4&&v.score===r.score&&JSON.stringify(s)===before})()`),true)});
+test('invalid move never previews a score',()=>{assert.equal(run(`(()=>{let s=createGame(()=>.5,DICTIONARY_VERSION);return previewMove(s,[{row:7,col:7,tileId:-1}]).status})()`),'invalid')});
+test('empty draft reports no score',()=>{assert.equal(run('previewMove(createGame(()=>.5),[]).score'),null)});
+test('starter fallback remains usable when dictionary unavailable',()=>{const fallback=vm.createContext({});vm.runInContext(script,fallback);assert.equal(vm.runInContext('ENABLE_READY',fallback),false);assert.equal(vm.runInContext("validWord('HELLO')",fallback),true);});
