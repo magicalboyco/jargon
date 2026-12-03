@@ -297,6 +297,75 @@ function previewMove(state, placements, check=validWord) {
   catch(error){return {status:'invalid',score:null,words:[],message:error.message};}
 }
 
+// ===== Local computer opponent =====
+async function findBotMove(game, lexicon, check, difficulty='normal', options={}){
+ const limit=options.limit??(difficulty==='easy'?15000: difficulty==='hard'?180000:65000);
+ const yieldEvery=1500, candidates=[], rack=game.racks[game.turn], counts={};
+ for(const t of rack) counts[t.letter]=(counts[t.letter]||0)+1;
+ const board=game.board, empty=!board.some(row=>row.some(Boolean));
+ const byLength=Array.from({length:16},()=>[]);
+ for(const w of lexicon)if(w.length>=2&&w.length<=15)byLength[w.length].push(w);
+ const patterns=[];
+ for(const axis of ['H','V'])for(let line=0;line<15;line++){
+  const pos=k=>axis==='H'?{row:line,col:k}:{row:k,col:line};
+  const cell=k=>k>=0&&k<15?board[pos(k).row][pos(k).col]:null;
+  for(let start=0;start<15;start++){
+   if(cell(start-1))continue;
+   let needed=0,connected=false,pattern='';
+   for(let end=start;end<15;end++){
+    const p=pos(end),old=cell(end);
+    if(old){pattern+=old.as;connected=true;}else{
+     needed++;pattern+='.';
+     if(empty? p.row===7&&p.col===7 : [[1,0],[-1,0],[0,1],[0,-1]].some(([dr,dc])=>occupied(board,p.row+dr,p.col+dc)))connected=true;
+    }
+    if(needed>rack.length)break;
+    if(end>start&&needed&&connected&&!cell(end+1))patterns.push({axis,line,start,pattern,needed});
+   }
+  }
+ }
+ // Prefer more existing letters and shorter searches; interleave candidate patterns
+ // rather than exhausting the entire time budget on the first line.
+ patterns.sort((a,b)=>(b.pattern.length-b.needed)-(a.pattern.length-a.needed)||a.needed-b.needed);
+ let visited=0;const seen=new Set();
+ const lists=patterns.map(p=>({p,words:byLength[p.pattern.length],offset:0}));
+ outer:while(lists.length){
+  for(let j=0;j<lists.length;){
+   const entry=lists[j],p=entry.p;
+   for(let n=0;n<128&&entry.offset<entry.words.length;n++){
+    const word=entry.words[entry.offset++];
+    if(++visited>limit)break outer;
+    if(visited%yieldEvery===0){await new Promise(resolve=>setTimeout(resolve,0));if(options.cancel?.())return null;}
+    const available={...counts};let match=true;
+    for(let k=0;k<word.length;k++){
+     if(p.pattern[k]!=='.'){if(p.pattern[k]!==word[k]){match=false;break;}continue;}
+     if(available[word[k]])available[word[k]]--;else if(available['?'])available['?']--;else{match=false;break;}
+    }
+    if(!match)continue;
+    const used=new Set(),placements=[];
+    for(let k=0;k<word.length;k++)if(p.pattern[k]==='.'){
+     const tile=rack.find(t=>!used.has(t.id)&&t.letter===word[k])||rack.find(t=>!used.has(t.id)&&t.blank);
+     if(!tile){match=false;break;}used.add(tile.id);
+     placements.push({row:p.axis==='H'?p.line:p.start+k,col:p.axis==='H'?p.start+k:p.line,tileId:tile.id,...(tile.blank?{as:word[k]}:{})});
+    }
+    if(!match)continue;
+    const sig=placements.map(t=>[t.row,t.col,t.tileId,t.as].join(':')).sort().join('|');
+    if(seen.has(sig))continue;seen.add(sig);
+    const preview=previewMove(game,placements,check);
+    if(preview.status==='valid')candidates.push({kind:'play',placements,score:preview.score});
+   }
+   if(entry.offset>=entry.words.length)lists.splice(j,1);else j++;
+  }
+ }
+ if(options.cancel?.())return null;
+ candidates.sort((a,b)=>b.score-a.score);
+ if(candidates.length){
+  const pool=difficulty==='hard'?1:difficulty==='easy'?Math.min(20,candidates.length):Math.min(5,candidates.length);
+  return candidates[Math.floor((options.random??Math.random)()*pool)];
+ }
+ // Swap a few awkward letters only when allowed, otherwise pass.
+ if(game.bag.length>=RACK_SIZE&&rack.length){const tileIds=[...rack].filter(t=>!t.blank).sort((a,b)=>b.points-a.points).slice(0,Math.min(3,rack.length)).map(t=>t.id);if(tileIds.length)return {kind:'swap',tileIds};}
+ return {kind:'pass'};
+}
 // ===== Browser UI =====
 const $=id=>document.getElementById(id);const STORE='jargon-local-alpha-v1',THEME='jargon-theme';
 // Files opened in iOS document previews may have no usable localStorage.
@@ -310,7 +379,11 @@ let state;try{state=JSON.parse(safeStorage.get(STORE)||'null');if(!state||state.
 // Preserve prior games under their original dictionary; new games get the full dictionary.
 const checkCurrentWord=word=>state.dictionaryVersion==='starter-demo-1'?starterWords.has(word.toUpperCase()):ENABLE_READY&&validWord(word);
 function dictionaryAvailable(){return state.dictionaryVersion==='starter-demo-1'||(ENABLE_READY&&state.dictionaryVersion===DICTIONARY_VERSION);}
-let handoff=false,zoom=1;let theme=safeStorage.get(THEME)||'sophisticated',draft=[],selected=null,swapping=false;
+let handoff=false,zoom=1,botBusy=false,botGeneration=0;
+const MODE_KEY='jargon-mode-v1';let mode=state.mode==='solo'?'solo':'local',difficulty=['easy','normal','hard'].includes(state.difficulty)?state.difficulty:'normal';
+const botTurn=()=>mode==='solo'&&state.turn===1&&!state.finished;
+const humanBlocked=()=>handoff||botBusy||botTurn();
+let theme=safeStorage.get(THEME)||'sophisticated',draft=[],selected=null,swapping=false;
 function persist(){safeStorage.set(STORE,JSON.stringify(state));}
 function say(message){$('hint').textContent=message;}
 function block(tile,css='',label=tile.letter){const el=document.createElement('span');el.className=`block ${css}`;el.dataset.color=tile.id%4;const face=document.createElement('span');face.className='face';face.textContent=label==='?'?'★':label;el.append(face);const pts=document.createElement('span');pts.className='points';pts.textContent=tile.points;el.append(pts);return el;}
@@ -319,13 +392,13 @@ function render(){const last=state.history.at(-1);const lastSquares=new Set(last
  const board=$('board');if(!board.children.length){for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){const el=document.createElement('button');el.type='button';el.dataset.row=r;el.dataset.col=c;el.setAttribute('role','gridcell');el.addEventListener('click',()=>tapSquare(r,c));board.append(el);}}for(let r=0;r<SIZE;r++)for(let c=0;c<SIZE;c++){const el=board.children[r*SIZE+c];el.className='sq';el.replaceChildren();el.setAttribute('aria-label',`Row ${r+1}, column ${c+1}`);const fixed=state.board[r][c],pending=tileAt(r,c),bonus=PREMIUM[r][c];if(bonus)el.classList.add('premium-'+bonus);if(r===7&&c===7)el.classList.add('center');if(fixed){if(lastSquares.has(key(r,c)))el.classList.add('last-move');el.append(block(fixed.tile,'',fixed.as));el.setAttribute('aria-label',`Row ${r+1}, column ${c+1}, ${fixed.as}, ${fixed.tile.points} points`);}else if(pending){const tile=state.racks[state.turn].find(t=>t.id===pending.tileId);if(tile)el.append(block(tile,'placed',pending.as||tile.letter));el.setAttribute('aria-label',`Pending ${tile?.letter} at row ${r+1}, column ${c+1}; tap to recall`);}else if(bonus){const b=document.createElement('span');b.className='bonus';b.textContent=r===7&&c===7?'★':bonus;el.append(b);}if(pending)el.dataset.tileId=pending.tileId;else delete el.dataset.tileId;}
  const rack=$('rack');rack.replaceChildren();for(const tile of state.racks[state.turn]){if(draft.some(p=>p.tileId===tile.id))continue;const b=block(tile,selected===tile.id?'selected':'');b.dataset.tileId=tile.id;b.setAttribute('role','button');b.setAttribute('tabindex','0');b.setAttribute('aria-label',`${tile.blank?'Blank':tile.letter}, ${tile.points} points${selected===tile.id?', selected':''}`);const choose=()=>{if(swapping){if(!swapIds.has(tile.id))swapIds.add(tile.id);else swapIds.delete(tile.id);say(`${swapIds.size} tile(s) selected to swap. Tap Swap again to confirm.`);}else{selected=selected===tile.id?null:tile.id;say(selected?'Tap a board square to place your letter.':'Select a letter to place.');}render();};b.addEventListener('click',choose);b.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choose();}else if(e.altKey&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const visible=state.racks[state.turn].filter(t=>!draft.some(p=>p.tileId===t.id));const index=visible.findIndex(t=>t.id===tile.id);const target=visible[index+(e.key==='ArrowLeft'?-1:1)];if(target){reorderRack(tile.id,target.id);$('rack').querySelector('[data-tile-id="'+tile.id+'"]').focus();}}});if(swapIds.has(tile.id))b.classList.add('selected');rack.append(b);}
  $('history').replaceChildren();const items=state.history.slice(-8).reverse();if(!items.length){const li=document.createElement('li');li.textContent='No moves yet. The board is yours!';$('history').append(li);}for(const m of items){const li=document.createElement('li');li.textContent=`P${m.player+1} ${m.kind==='play'?`${m.words.join(' + ')} · +${m.score}`:m.kind}`;$('history').append(li);}
- const preview=state.finished?{status:'empty',score:null,message:'Game finished.'}:!dictionaryAvailable()?{status:'invalid',score:null,message:'Dictionary unavailable. Reload the game before playing.'}:previewMove(state,draft,checkCurrentWord);$('move-feedback').dataset.state=preview.status;$('move-message').textContent=preview.message;$('move-score').textContent=preview.score===null?'—':'+'+preview.score;$('play').textContent=preview.status==='valid'?'Play +'+preview.score:'Play word';$('play').disabled=state.finished||preview.status!=='valid';$('pass').disabled=state.finished||!dictionaryAvailable();$('swap').disabled=state.finished||!dictionaryAvailable();}
-let swapIds=new Set();function tapSquare(row,col){if(state.finished||handoff||swapping)return;const existing=tileAt(row,col);if(existing){draft=draft.filter(p=>p!==existing);selected=existing.tileId;say('Letter recalled. Select its new square.');render();return;}if(state.board[row][col])return;if(selected===null){say('Choose a letter from your rack first.');return;}const tile=state.racks[state.turn].find(t=>t.id===selected);if(!tile)return;if(tile.blank){openBlankPicker(row,col,tile.id);return;}placeDraft(row,col,tile.id);}
-function placeDraft(row,col,tileId,as){if(state.finished||state.board[row][col]||tileAt(row,col)||draft.some(p=>p.tileId===tileId)||!state.racks[state.turn].some(t=>t.id===tileId))return;draft.push({row,col,tileId,...(as?{as}:{})});selected=null;render();say('Select another letter or play your word.');}
+ const blocked=humanBlocked();$('rack').inert=blocked;document.querySelector('.rack-area').classList.toggle('handoff',handoff||botTurn());$('player1').querySelector('.player-label').textContent=mode==='solo'?'COMPUTER':'PLAYER TWO';if(botTurn())$('turn-label').textContent='Computer thinking…';const preview=state.finished?{status:'empty',score:null,message:'Game finished.'}:!dictionaryAvailable()?{status:'invalid',score:null,message:'Dictionary unavailable. Reload the game before playing.'}:previewMove(state,draft,checkCurrentWord);$('move-feedback').dataset.state=preview.status;$('move-message').textContent=preview.message;$('move-score').textContent=preview.score===null?'—':'+'+preview.score;$('play').textContent=preview.status==='valid'?'Play +'+preview.score:'Play word';$('play').disabled=blocked||state.finished||preview.status!=='valid';$('pass').disabled=blocked||state.finished||!dictionaryAvailable();$('swap').disabled=blocked||state.finished||!dictionaryAvailable();$('shuffle').disabled=blocked||state.finished;$('recall').disabled=blocked||state.finished;}
+let swapIds=new Set();function tapSquare(row,col){if(state.finished||humanBlocked()||swapping)return;const existing=tileAt(row,col);if(existing){draft=draft.filter(p=>p!==existing);selected=existing.tileId;say('Letter recalled. Select its new square.');render();return;}if(state.board[row][col])return;if(selected===null){say('Choose a letter from your rack first.');return;}const tile=state.racks[state.turn].find(t=>t.id===selected);if(!tile)return;if(tile.blank){openBlankPicker(row,col,tile.id);return;}placeDraft(row,col,tile.id);}
+function placeDraft(row,col,tileId,as){if(humanBlocked()||state.finished||state.board[row][col]||tileAt(row,col)||draft.some(p=>p.tileId===tileId)||!state.racks[state.turn].some(t=>t.id===tileId))return;draft.push({row,col,tileId,...(as?{as}:{})});selected=null;render();say('Select another letter or play your word.');}
 let blankTarget=null;function openBlankPicker(row,col,tileId){blankTarget={row,col,tileId,turn:state.turn};$('blank-dialog').showModal();}
 for(const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const button=document.createElement('button');button.type='button';button.textContent=letter;button.addEventListener('click',()=>{const target=blankTarget;$('blank-dialog').close();if(target&&target.turn===state.turn)placeDraft(target.row,target.col,target.tileId,letter);});$('blank-grid').append(button);}
 $('blank-cancel').addEventListener('click',()=>$('blank-dialog').close());$('blank-dialog').addEventListener('close',()=>{blankTarget=null;});
-function commit(move){if(handoff)return;try{if(!dictionaryAvailable())throw new Error('Dictionary unavailable. Reload before playing.');const result=play(state,move,checkCurrentWord);state=result.state;draft=[];selected=null;swapping=false;swapIds.clear();handoff=!state.finished;document.querySelector('.rack-area').classList.toggle('handoff',handoff);$('rack').inert=handoff;persist();render();if(move.kind==='play')say(`Played ${result.words.map(x=>x.word).join(' + ')} for ${result.score} points!`);else say(`${move.kind} completed.`);if(!state.finished)showDialog('Next player','Pass the device to Player '+(state.turn+1)+'. Their letters will appear when they tap Ready.');else showDialog('Game over',state.winner==='tie'?'It’s a tie!':`Player ${state.winner+1} wins. Final scores: ${state.scores.join(' – ')}.`);}catch(e){say(e.message);}}
+function commit(move,computer=false){if(handoff||(!computer&&humanBlocked())||(computer&&!botTurn()))return;try{if(!dictionaryAvailable())throw new Error('Dictionary unavailable. Reload before playing.');const result=play(state,move,checkCurrentWord);state=result.state;draft=[];selected=null;swapping=false;swapIds.clear();handoff=mode==='local'&&!state.finished;document.querySelector('.rack-area').classList.toggle('handoff',handoff);$('rack').inert=handoff;persist();render();if(move.kind==='play')say(`Played ${result.words.map(x=>x.word).join(' + ')} for ${result.score} points!`);else say(`${move.kind} completed.`);if(!state.finished&&mode==='local')showDialog('Next player','Pass the device to Player '+(state.turn+1)+'. Their letters will appear when they tap Ready.');else if(!state.finished&&botTurn())scheduleBot();else if(state.finished)showDialog('Game over',state.winner==='tie'?'It’s a tie!':`Player ${state.winner+1} wins. Final scores: ${state.scores.join(' – ')}.`);}catch(e){say(e.message);}}
 $('dialog').addEventListener('cancel',e=>{if(handoff)e.preventDefault();});$('dialog').addEventListener('close',()=>{if(handoff){handoff=false;document.querySelector('.rack-area').classList.remove('handoff');$('rack').inert=false;render();}});
 function showDialog(title,message){$('dialog-title').textContent=title;$('dialog-message').textContent=message;$('dialog').showModal();}
 $('play').addEventListener('click',()=>{if(!draft.length){say('Place at least one letter first.');return;}commit({kind:'play',placements:draft});});
@@ -335,19 +408,28 @@ $('swap').addEventListener('click',()=>{if(draft.length){say('Recall your placed
 $('shuffle').addEventListener('click',()=>{state.racks[state.turn]=shuffled(state.racks[state.turn],Math.random);persist();render();});
 $('theme').addEventListener('click',()=>{theme=theme==='playful'?'sophisticated':'playful';safeStorage.set(THEME,theme);render();});
 $('rules').addEventListener('click',()=>showDialog('How to play',`Use 7 tiles to build connected horizontal or vertical words on the 15×15 board. First word covers center. DL/TL double/triple a letter; DW/TW double/triple a word. Blank tiles score zero. Use all seven tiles for +40 points. Pass, swap, or play. Dictionary: ${state.dictionaryVersion==='starter-demo-1'?starterWords.size+' starter words (existing match)':dictionarySize+' ENABLE game words (2–15 letters)'}.`));
-$('reset').addEventListener('click',()=>{if(!confirm('Delete the current local game permanently and start fresh?'))return;safeStorage.remove(STORE);state=createGame(Math.random,DICTIONARY_VERSION);draft=[];selected=null;swapping=false;swapIds.clear();persist();render();say('Local game deleted. New game ready.');});
+$('reset').addEventListener('click',()=>{if(!confirm('Delete the current local game permanently and start fresh?'))return;safeStorage.remove(STORE);startMatch(mode,difficulty);say('New game ready.');});
 $('export').addEventListener('click',()=>{const json=JSON.stringify({exportedAt:new Date().toISOString(),game:state},null,2);const url=URL.createObjectURL(new Blob([json],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='jargon-local-game.json';a.click();URL.revokeObjectURL(url);say('Game exported. The JSON includes both local players’ racks and tile bag. Keep it private.');});
 // Pointer events support mouse, touch and pen; tap and keyboard remain available.
-function reorderRack(id,targetId){if(handoff||swapping||state.finished||id===targetId)return;const rack=state.racks[state.turn];const from=rack.findIndex(t=>t.id===id),to=rack.findIndex(t=>t.id===targetId);if(from<0||to<0)return;const [tile]=rack.splice(from,1);rack.splice(to,0,tile);persist();render();}
+function reorderRack(id,targetId){if(humanBlocked()||swapping||state.finished||id===targetId)return;const rack=state.racks[state.turn];const from=rack.findIndex(t=>t.id===id),to=rack.findIndex(t=>t.id===targetId);if(from<0||to<0)return;const [tile]=rack.splice(from,1);rack.splice(to,0,tile);persist();render();}
 let drag=null,suppressClickUntil=0;
 document.addEventListener('click',e=>{if(performance.now()<suppressClickUntil&&e.target.closest('#rack,#board')){e.preventDefault();e.stopImmediatePropagation();}},true);
-document.addEventListener('pointerdown',e=>{const el=e.target.closest('#rack [data-tile-id],#board [data-tile-id]');if(!el||!e.isPrimary||e.button!==0||handoff||swapping||state.finished)return;drag={id:Number(el.dataset.tileId),pointer:e.pointerId,x:e.clientX,y:e.clientY,fromBoard:el.classList.contains('sq'),turn:state.turn,ghost:null,target:null};});
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('#rack [data-tile-id],#board [data-tile-id]');if(!el||!e.isPrimary||e.button!==0||humanBlocked()||swapping||state.finished)return;drag={id:Number(el.dataset.tileId),pointer:e.pointerId,x:e.clientX,y:e.clientY,fromBoard:el.classList.contains('sq'),turn:state.turn,ghost:null,target:null};});
 function clearDrag(){if(!drag)return;drag.ghost?.remove();drag.target?.classList.remove('drop-target');drag=null;}
 document.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.pointer)return;if(!drag.ghost&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;const tile=state.racks[state.turn].find(t=>t.id===drag.id);if(!tile){clearDrag();return;}if(!drag.ghost){drag.ghost=block(tile,'drag-ghost',draft.find(p=>p.tileId===tile.id)?.as||tile.letter);document.body.append(drag.ghost);}if(e.cancelable)e.preventDefault();drag.ghost.style.left=e.clientX+'px';drag.ghost.style.top=e.clientY+'px';drag.target?.classList.remove('drop-target');drag.target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board .sq,#rack [data-tile-id]');drag.target?.classList.add('drop-target');},{passive:false});
-document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const d=drag;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board .sq,#rack [data-tile-id],#rack');clearDrag();if(!d.ghost)return;suppressClickUntil=performance.now()+350;if(d.turn!==state.turn||!target||handoff||state.finished)return;const old=draft.find(p=>p.tileId===d.id);if(target.classList.contains('sq')){const row=Number(target.dataset.row),col=Number(target.dataset.col);if(state.board[row][col]||tileAt(row,col))return;if(old){old.row=row;old.col=col;render();return;}const tile=state.racks[state.turn].find(t=>t.id===d.id);if(!tile)return;if(tile.blank)openBlankPicker(row,col,tile.id);else placeDraft(row,col,tile.id);}else{if(old){draft=draft.filter(p=>p!==old);render();}if(target.dataset.tileId)reorderRack(d.id,Number(target.dataset.tileId));}});
+document.addEventListener('pointerup',e=>{if(!drag||e.pointerId!==drag.pointer)return;const d=drag;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('#board .sq,#rack [data-tile-id],#rack');clearDrag();if(!d.ghost)return;suppressClickUntil=performance.now()+350;if(d.turn!==state.turn||!target||humanBlocked()||state.finished)return;const old=draft.find(p=>p.tileId===d.id);if(target.classList.contains('sq')){const row=Number(target.dataset.row),col=Number(target.dataset.col);if(state.board[row][col]||tileAt(row,col))return;if(old){old.row=row;old.col=col;render();return;}const tile=state.racks[state.turn].find(t=>t.id===d.id);if(!tile)return;if(tile.blank)openBlankPicker(row,col,tile.id);else placeDraft(row,col,tile.id);}else{if(old){draft=draft.filter(p=>p!==old);render();}if(target.dataset.tileId)reorderRack(d.id,Number(target.dataset.tileId));}});
 document.addEventListener('pointercancel',clearDrag);window.addEventListener('blur',clearDrag);
 function setZoom(next){zoom=Math.max(1,Math.min(2.5,next));const viewport=$('board-viewport');const wrap=$('board-wrap');const centerX=(viewport.scrollLeft+viewport.clientWidth/2)/(wrap.offsetWidth||1);const centerY=(viewport.scrollTop+viewport.clientHeight/2)/(wrap.offsetHeight||1);wrap.style.width=(zoom*100)+'%';viewport.style.maxHeight=viewport.clientWidth+'px';viewport.scrollLeft=centerX*wrap.offsetWidth-viewport.clientWidth/2;viewport.scrollTop=centerY*wrap.offsetHeight-viewport.clientHeight/2;$('zoom-reset').textContent=Math.round(zoom*100)+'%';$('zoom-out').disabled=zoom<=1;$('zoom-in').disabled=zoom>=2.5;}
 $('zoom-in').addEventListener('click',()=>setZoom(zoom+.25));$('zoom-out').addEventListener('click',()=>setZoom(zoom-.25));$('zoom-reset').addEventListener('click',()=>setZoom(1));$('zoom-out').disabled=true;
-render();say(!dictionaryAvailable()?'Dictionary unavailable. Reload to continue.':state.dictionaryVersion==='starter-demo-1'&&ENABLE_READY?'Existing match uses starter words. Start a new match to use ENABLE.':'Select a tile, then tap the board to place it.');
+// New-game options deliberately separate solo from local hot-seat.
+const menu=document.createElement('div');menu.className='zoom-controls';menu.innerHTML='<label for="game-mode">Opponent</label><select id="game-mode"><option value="local">Local player</option><option value="solo">Computer</option></select><label for="bot-level">Level</label><select id="bot-level"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select><button id="new-match" type="button">New game</button>';
+document.querySelector('.zoom-controls').before(menu);
+$('game-mode').value=mode;$('bot-level').value=difficulty;
+function updateModeOptions(){$('bot-level').disabled=$('game-mode').value!=='solo';}
+$('game-mode').addEventListener('change',updateModeOptions);updateModeOptions();
+function startMatch(nextMode,nextDifficulty){botGeneration++;botBusy=false;handoff=false;mode=nextMode;difficulty=nextDifficulty;state=createGame(Math.random,DICTIONARY_VERSION);state.mode=mode;state.difficulty=difficulty;draft=[];selected=null;swapping=false;swapIds.clear();persist();render();}
+$('new-match').addEventListener('click',()=>{if(confirm('Start a new match? Your current match will be replaced.'))startMatch($('game-mode').value,$('bot-level').value);});
+async function scheduleBot(){if(!botTurn()||botBusy||!dictionaryAvailable())return;botBusy=true;const generation=++botGeneration;const snapshot=state;render();try{const move=await findBotMove(snapshot,snapshot.dictionaryVersion==='starter-demo-1'?starterWords:words,checkCurrentWord,difficulty,{cancel:()=>generation!==botGeneration});if(generation!==botGeneration||state!==snapshot)return;botBusy=false;if(move)commit(move,true);else render();}catch(error){if(generation===botGeneration){botBusy=false;render();say('Computer move failed. Start a new game or reload to retry.');}}}
+render();if(botTurn())scheduleBot();say(!dictionaryAvailable()?'Dictionary unavailable. Reload to continue.':state.dictionaryVersion==='starter-demo-1'&&ENABLE_READY?'Existing match uses starter words. Start a new match to use ENABLE.':'Select a tile, then tap the board to place it.');
 if(!safeStorage.set('__jargon_storage_check','1'))say('You can play here, but this file viewer may not save progress. For reliable saving, open Jargon in Safari.');else safeStorage.remove('__jargon_storage_check');
 </script></body></html>
