@@ -1,0 +1,10 @@
+import '../dictionary/enable-1.js';
+import '../dictionary/enable-2.js';
+import '../dictionary/enable-3.js';
+import '../dictionary/enable-4.js';
+import '../dictionary/enable-5.js';
+import '../dictionary/enable-6.js';
+const entries=new Set((globalThis.JARGON_ENABLE_PARTS||[]).join('\n').toUpperCase().split(/\s+/).filter(w=>/^[A-Z]+$/.test(w)));
+if(entries.size!==172823)throw Error('ENABLE dictionary failed integrity check');
+export const validWord=word=>typeof word==='string'&&word.length>=2&&word.length<=15&&entries.has(word.toUpperCase());
+export const dictionarySize=entries.size;
