@@ -18,7 +18,7 @@ function secret(request){const auth=request.headers.get('authorization')||'';ret
  * Callback returns {record, response}; undefined record means no change.
  * Deploy only behind same-origin HTTPS with rate limiting.
  */
-export function createMatchApi({store,validWord,origin}){
+export function createMatchApi({store,validWord,origin,allocateId=newId}){
  if(!store||typeof validWord!=='function')throw Error('Match storage and dictionary required');
  return async request=>{
   try{
@@ -27,7 +27,7 @@ export function createMatchApi({store,validWord,origin}){
    const route=url.pathname.split('/').filter(Boolean);
    if(route[0]!=='api'||route[1]!=='matches'||route.length>4)throw new MatchError(404,'Not found');
    if(route.length===2&&request.method==='POST'){
-    await readBody(request);const id=newId();const result=await createMatch();
+    await readBody(request);const id=allocateId();if(!ID.test(id))throw new MatchError(503,'Match service unavailable');const result=await createMatch();
     return await store.transact(id,async record=>{if(record)throw new MatchError(409,'Try again');return {record:result.record,response:reply({id,host:result.host,invite:result.invite,view:result.view},201)};});
    }
    const id=route[2];if(!ID.test(id||''))throw new MatchError(404,'Not found');
