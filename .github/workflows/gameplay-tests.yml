@@ -1,7 +1,7 @@
 name: Jargon gameplay regression
 on:
   push:
-    branches: [dev/gameplay-foundation, main]
+    branches: [dev/gameplay-foundation, design/premium-gameplay, main]
   pull_request:
     branches: [main]
 permissions:
