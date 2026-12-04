@@ -30,3 +30,9 @@ Macif, all explicitly CC0 at original Freesound pages, recorded with Rode M1 mic
 - https://freesound.org/people/Macif/sounds/329099/ — 23.755 s, repeated table placements.
 - https://freesound.org/people/Macif/sounds/329100/ — 12.202 s, additional table placements.
 Original downloads require login. No audio acquired or auditioned from these pages yet. Prefer isolated dry impacts from one recording set, and compare against the integrated Kenney chip sounds.
+
+## Compatibility and public preview acquisition
+
+AAC decoded in WebKit, but the bundled open-source Chromium build failed the nine-buffer decode gate. FFmpeg installed explicitly in the conversion runner; conversion run 47302796064 succeeded, and all nine mono 44.1kHz/64kbps MP3 files were bundled at commit 25de1f9. The browser test now checks decode, actual source starts, nonrepeating playback, max three voices, and mute. Pending latest result; no claim of audible quality before listening.
+
+Additional CC0 foley source: Detective_Lemons, https://freesound.org/people/Detective_Lemons/sounds/785585/ (mahjong tiles falling onto corkboard, 3.152s). The public preview acquisition workflow attempts only publicly exposed MP3/OGG preview URLs for the already licensed domino/mahjong candidates; account-only originals are not requested. Record source URL, preview URL, license and hash. Do not redistribute if provenance is not verified. Preview audio quality and trimming suitability must be assessed separately.
