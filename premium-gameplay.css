@@ -214,3 +214,22 @@ button .hud-icon{display:inline-block;width:15px;height:15px;vertical-align:midd
 
 /* CC0 Screaming Brain Studios board-grain adaptation (see docs/art-provenance.md). */
 #board .sq,body.playful #board .sq,#board .sq.premium-DL,#board .sq.premium-TL,#board .sq.premium-DW,#board .sq.premium-TW,body.playful #board .sq.premium-DL,body.playful #board .sq.premium-TL,body.playful #board .sq.premium-DW,body.playful #board .sq.premium-TW{background-image:url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAAClElEQVR42l1W0W7jMAwjbSfphvv/T926JDbv4cicsAAFWtemJIqiQ0kdAEhK0gvAAtAATACL5ATwAiAA3wCGpAmgk7wBNGNsAE6SDQC9/xwG7JIAYPhzOsDtjfA+eK37/+61BJiSbpIAIEl9AGjOBJK+HD0V5LAKMFEeJ3aXiuGEl5NFkzQA7P5OA9XfzWCjZJ21zWvDa8HqAPYcbgaT+zEBUFJ60wpVofUmqVLhUajdAZySGNC9AN/ms5M8AAySzWCprpfm7g74k/8kXT7P8BnOAGAneTmjC8CSJP7vXAewkXy7cklaqcbfQ9XdJB2loc2lyeDdPYCrask2dPrswz/J7uS6JDQAR50FbxjmdZKEM7qsEprK5hitiOoyTec/OIpWwSrDMdyH3w8dqAO4MmxpPsleqEzVk1GFq1iZZFM+nQBIrqKWK0MnqRcBBHiZwtaSrQFgClT0nyE8yjR3ScgeSX9MlwycfSNDBsuNjt4M0gtly3uvTLrpWMViIvWD5E7yommLrqc3wUHyNJI/3qvS2FUGNXLupXKGBnoOWpEiClUZg1Wmenj9nSolfQK4SE4HayMuWCxhsy33gNkMhylLlt2gtJ2jVHI/NLozLL6yW4Zy0MgwmYfzyHsWg4QT+HmodVb0RLY0TlJsPMa1OYBKb0ax+scYUzEADZKjHNoBxGOee8HgmYd64VyxEJLfsX1Jk+SS9GK5Ap/hKgAo8zBs0buBwz9IfjrJd/oUnFGuylr6BPBhldzmOofOIu1VJDvtstPr29PkciNdPsyiiuHDss9HynLjZxlQ2hBbrswRs/MiS/QB4MvOmHsgvUkfUOw8zU3QF4D7oUbSm+Rm7d8xriLB503CmW/ltYa/7g35hmt/AXkg/9p38gcHAAAAAElFTkSuQmCC");background-size:100% 100%;background-repeat:no-repeat}
+
+/* Production layout: readable board marks and a true tabletop arrangement on wide screens. */
+#board .sq .bonus{font-family:system-ui,sans-serif;font-weight:750;font-size:clamp(8px,2.2cqw,15px);letter-spacing:-.025em;line-height:1}
+#board .sq.center .bonus{font-size:clamp(12px,3.2cqw,22px)}
+@media(min-width:1200px) and (orientation:landscape){
+ .shell{max-width:1440px}
+ .game-layout{grid-template-columns:minmax(0,1fr) minmax(205px,230px);gap:16px;align-items:start}
+ .game{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,34%);align-items:start;column-gap:8px;padding:0 8px 8px}
+ .scorebar,.game-options{grid-column:1/-1}
+ .board-viewport{grid-column:1;grid-row:3;max-width:min(var(--board-fit,100%),100%);align-self:start}
+ .rack-area{grid-column:2;grid-row:3;min-width:0;padding:12px 8px 18px;border:1px solid #ccb697;border-radius:10px}
+ .rack{max-width:100%;gap:4px;padding:9px 5px 13px}
+ .rack .block{width:min(13%,64px);font-size:clamp(22px,2.5vw,32px)}
+ .controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .controls .primary{grid-column:1/-1;min-height:48px}
+ .assistance .strategy-bar{flex-wrap:wrap}
+ .assistance .strategy-bar button{min-width:80px;min-height:40px}
+ .game-options{padding-inline:0}
+}
