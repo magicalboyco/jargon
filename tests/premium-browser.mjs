@@ -32,6 +32,19 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   await tile.click();await page.locator('#board .sq.center').click();
   assert.equal(await page.locator('#board .sq .placed').count(),1);
   await page.locator('#recall').click();assert.equal(await page.locator('#board .sq .placed').count(),0);
+  // Gesture above unlocks audio. Verify all bundled recordings decode, and mute stops active effects.
+  await page.waitForFunction(()=>Object.keys(recordings).length===9,{},{timeout:8000});
+  assert.ok(await page.evaluate(()=>Object.values(recordings).every(b=>b.duration>0&&b.duration<1.2)));
+  assert.ok(await page.evaluate(()=>Object.keys(globalThis.JARGON_TILE_RECORDINGS).length===9));
+  await page.locator('.game-options summary').click();
+  const soundButton=page.getByRole('button',{name:'Sound on',exact:true});
+  await soundButton.click();
+  assert.equal(await page.evaluate(()=>feedbackPrefs.sound),false);
+  assert.equal(await page.evaluate(()=>activeSounds.size),0);
+  await page.getByRole('button',{name:'Sound off',exact:true}).click();
+  assert.equal(await page.evaluate(()=>feedbackPrefs.sound),true);
+  await page.locator('.game-options summary').click();
+
   await page.screenshot({path:'screenshots/'+engine+'-'+viewport.width+'-sophisticated.png',fullPage:false});
   await page.locator('#theme').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('playful')),true);
   assert.equal(await page.locator('#rack .block').evaluateAll(els=>new Set(els.map(e=>getComputedStyle(e).color)).size),1,'uniform tiles in alternate style');
