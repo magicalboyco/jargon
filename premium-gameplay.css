@@ -127,3 +127,19 @@ body.playful .sq .block .points{font-size:clamp(5px,.9vw,9px)}
 @keyframes tile-settle{0%{transform:scale(.86);filter:brightness(1.13)}65%{transform:scale(1.04)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:no-preference){.sq.just-placed .block{animation:tile-settle .18s cubic-bezier(.18,.72,.35,1)}}
 @media(prefers-reduced-motion:reduce){.score-award{animation:none}}
+
+/* Fit the playable board to the remaining screen height, not just device width.
+   Keep the surrounding score and rack areas full width. */
+.board-viewport{width:100%;max-width:var(--board-fit,100%);margin-inline:auto}
+.board{container-type:inline-size;grid-template-rows:repeat(15,minmax(0,1fr))}
+.sq{min-height:0}
+body.playful .sq.premium-DL{background:var(--dl);color:#fff}
+body.playful .sq.premium-TL{background:var(--tl);color:#fff}
+body.playful .sq.premium-DW{background:var(--dw);color:#fff}
+body.playful .sq.premium-TW{background:var(--tw);color:#fff}
+@supports(font-size:1cqw){
+ .sq .bonus{font-size:clamp(6px,1.65cqw,13px)}
+ .sq.center .bonus{font-size:clamp(10px,2.3cqw,19px)}
+ .sq .block,body.playful .sq .block{font-size:clamp(10px,4.1cqw,32px)}
+ .sq .block .points,body.playful .sq .block .points{font-size:clamp(5px,1.15cqw,10px)}
+}
