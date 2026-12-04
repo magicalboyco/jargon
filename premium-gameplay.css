@@ -110,3 +110,10 @@ button:focus-visible,[role=gridcell]:focus-visible{outline:2px solid var(--focus
 @media(min-width:600px) and (orientation:portrait){.shell{max-width:min(740px,100%,calc(100dvh - 270px))}}
 @media(max-width:520px){.shell{padding:6px 4px 10px}.top{padding:3px 6px 8px}.top .eyebrow{font-size:7px}.top h1{font-size:30px}.icon-button{font-size:11px;padding:6px 9px}.icon-button span{display:inline}.game{border-radius:12px}.scorebar{padding:6px;gap:4px}.player{padding:6px;grid-template-columns:24px 1fr;gap:2px 4px}.player::before{width:24px;height:24px;font-size:11px}.player-label{font-size:8px}.game-options{padding:0 6px 5px}.game-options>summary{min-height:32px;padding:4px 8px}.rack-area{padding:6px 8px 10px}.rack{padding:8px 5px 10px}.rack-heading .text-button{min-height:30px}.sidebar{padding:8px 0;grid-template-columns:1fr}.controls{gap:4px}.controls button{min-height:44px}.hint{font-size:10px}.move-feedback{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Resolve the legacy playful selectors explicitly. */
+body.playful .sq .block{font-size:clamp(10px,3.1vw,30px);box-shadow:inset 0 1px 0 #fff8,inset 0 -2px 0 var(--wood-edge)}
+body.playful .rack .block{font-size:clamp(20px,5.8vw,38px)}
+body.playful .block[data-color]{color:var(--tile-ink)}
+body.playful .block .face{background:repeating-linear-gradient(98deg,#8b5a2b08 0 1px,#ffffff10 1px 4px,transparent 4px 11px),linear-gradient(135deg,var(--wood-light),var(--wood-mid))}
+body.playful .sq .block .points{font-size:clamp(5px,.9vw,9px)}
