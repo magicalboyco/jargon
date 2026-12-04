@@ -47,3 +47,7 @@ test('hard selects at least as high a score as easy with identical candidate bud
  const easy=await findBot(s,lex,w=>lex.has(w),'easy',opts);
  assert.equal(hard.kind,'play');assert.equal(easy.kind,'play');assert.ok(hard.score>=easy.score);
 });
+
+test('classic board has 61 premium cells and canonical coordinates',()=>{const a=JSON.parse(run('JSON.stringify(PREMIUM)'));const counts={};for(const b of a.flat())if(b)counts[b]=(counts[b]||0)+1;assert.deepEqual(counts,{TW:8,DL:24,DW:17,TL:12});for(const [r,c,b] of [[0,7,'TW'],[1,1,'DW'],[3,3,'DW'],[4,4,'DW'],[5,5,'TL'],[6,6,'DL'],[7,7,'DW'],[0,3,'DL'],[2,6,'DL'],[3,7,'DL'],[1,5,'TL']])assert.equal(a[r][c],b);});
+test('legacy saved maps retain old premiums and new maps use classic premiums',()=>{assert.equal(run("premiumsFor({rulesVersion:'jargon-alpha-1'})[0][7]"),'DW');assert.equal(run("premiumsFor(createGame(()=>.5))[0][7]"),'TW');});
+test('server and browser rules engines agree',async()=>{const server=await import('../server/rules.mjs');for(const v of ['jargon-alpha-1','jargon-classic-map-2']){const state=run('createGame(()=>.5)');state.rulesVersion=v;assert.deepEqual(JSON.parse(JSON.stringify(run('viewFor')(state,0))),server.viewFor(state,0));}});
