@@ -1,7 +1,7 @@
 name: Premium gameplay browser QA
 on:
   push:
-    branches: [design/premium-gameplay, design/marble-edition, design/production-art]
+    branches: [design/premium-gameplay, design/marble-edition, design/production-art, fix/board-hints]
 permissions:
   contents: read
 jobs:
