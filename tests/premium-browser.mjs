@@ -1,10 +1,12 @@
 import {chromium,webkit} from 'playwright';
 import assert from 'node:assert/strict';
+const failures=[];
 for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
  const browser=await browserType.launch({headless:true});
  try {
  for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:1024,height:1366},{width:1440,height:900}]){
   const page=await browser.newPage({viewport,deviceScaleFactor:1});
+  try {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('http://127.0.0.1:8000/',{waitUntil:'load'});
   await page.locator('#rack .block').first().waitFor();
@@ -12,6 +14,7 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   assert.equal(await page.locator('#rack .block').count(),7);
   assert.equal(await page.locator('.game-options').evaluate(el=>el.open),false);
   assert.equal(await page.locator('#game-mode').isVisible(),false);
+  await page.waitForFunction(()=>document.querySelector('.controls').getBoundingClientRect().bottom<=innerHeight+8,{},{timeout:3000});
   const board=await page.locator('#board').boundingBox(),controls=await page.locator('.controls').boundingBox();
   assert.ok(Math.abs(board.width-board.height)<4,'square board');
   assert.ok(controls.y+controls.height<=viewport.height+8,'primary actions fit viewport '+JSON.stringify({viewport,controls}));
@@ -20,14 +23,20 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   await tile.click();await page.locator('#board .sq.center').click();
   assert.equal(await page.locator('#board .sq .placed').count(),1);
   await page.locator('#recall').click();assert.equal(await page.locator('#board .sq .placed').count(),0);
+  await page.screenshot({path:'screenshots/'+engine+'-'+viewport.width+'-sophisticated.png',fullPage:false});
   await page.locator('#theme').click();assert.equal(await page.locator('body').evaluate(el=>el.classList.contains('playful')),true);
+  const colors=await page.evaluate(()=>[...document.querySelectorAll('#board .sq')].reduce((a,x)=>{const k=[...x.classList].find(c=>c.startsWith('premium-'))||'plain';a[k]=getComputedStyle(x).backgroundColor;return a;},{}));
+  for(const key of ['premium-DL','premium-TL','premium-DW','premium-TW'])assert.notEqual(colors[key],colors.plain,'bonus color '+key);
+  assert.equal(new Set(Object.values(colors)).size,5,'four distinct premium colors plus plain');
   await page.locator('.game-options summary').click();assert.equal(await page.locator('#game-mode').isVisible(),true);
   await page.locator('#game-mode').selectOption('solo');assert.equal(await page.locator('#bot-level').isEnabled(),true);
   await page.locator('.game-options summary').click();
   assert.deepEqual(errors,[]);
   await page.screenshot({path:'screenshots/'+engine+'-'+viewport.width+'.png',fullPage:false});
   console.log(engine,viewport.width,viewport.height,'PASS');
-  await page.close();
+  } catch(error){failures.push(engine+' '+viewport.width+': '+error.message);console.error(failures.at(-1));await page.screenshot({path:'screenshots/'+engine+'-'+viewport.width+'-failed.png',fullPage:true}).catch(()=>{});} finally {await page.close();}
  }
  } finally {await browser.close();}
 }
+
+assert.deepEqual(failures,[],'All device/browser cases must pass');
