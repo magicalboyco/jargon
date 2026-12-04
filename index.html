@@ -102,7 +102,7 @@ body.playful .sq{overflow:hidden}
 <div class="rack-area"><div class="rack-heading"><span>YOUR TILES</span><button id="shuffle" class="text-button">↝ Shuffle</button></div><div class="rack" id="rack" aria-label="Your letter rack"></div><div class="hint" id="hint" role="status" aria-live="polite">Select a letter, then tap a square to place it.</div><div class="move-feedback" id="move-feedback" data-state="empty" role="status" aria-live="polite"><span id="move-message">Build a word to preview your score.</span><output id="move-score">—</output></div><div class="controls"><button type="button" id="recall" class="secondary">Recall</button><button type="button" id="pass" class="secondary">Pass</button><button type="button" id="swap" class="secondary">Swap</button><button type="button" id="play" class="primary" disabled>Play word</button></div></div></section>
 <aside class="sidebar"><div class="panel"><span class="panel-kicker">THE WORKSHOP</span><h3>Make every<br>word count.</h3><p>Thick, friendly letters and warm wood grain. Same rules, two looks.</p><div class="blocks-deco" aria-hidden="true"><span>J</span><span>A</span><span>R</span><span>G</span><span>O</span><span>N</span></div></div><div class="panel small"><span class="panel-kicker">RECENT MOVES</span><ol id="history" class="history"><li>No moves yet. The board is yours!</li></ol></div><div class="panel small privacy"><strong>◈ Privacy, built in.</strong><p>No ads, trackers, analytics, logins, or third-party fonts. This local demo saves game state only in your own browser.</p><button type="button" id="export" class="text-button">Export game JSON ↓</button><button type="button" id="reset" class="text-button danger">Delete saved game & restart</button></div></aside></div></main>
 <footer>JARGON · Made for words, not data mining. <span>Alpha demonstration — local matches</span></footer>
-</div><dialog id="dialog"><form method="dialog"><h3 id="dialog-title">Between turns</h3><p id="dialog-message">Pass the device to the next player.</p><button id="dialog-close" class="primary">Ready to play</button></form></dialog><dialog id="blank-dialog" aria-labelledby="blank-title"><h3 id="blank-title">Choose a letter</h3><p>Blank tiles are worth zero points.</p><div class="blank-grid" id="blank-grid"></div><button type="button" class="secondary" id="blank-cancel">Cancel</button></dialog><script src="dictionary/enable-1.js"></script><script src="dictionary/enable-2.js"></script><script src="dictionary/enable-3.js"></script><script src="dictionary/enable-4.js"></script><script src="dictionary/enable-5.js"></script><script src="dictionary/enable-6.js"></script><script>
+</div><dialog id="dialog"><form method="dialog"><h3 id="dialog-title">Between turns</h3><p id="dialog-message">Pass the device to the next player.</p><button id="dialog-close" class="primary">Ready to play</button></form></dialog><dialog id="blank-dialog" aria-labelledby="blank-title"><h3 id="blank-title">Choose a letter</h3><p>Blank tiles are worth zero points.</p><div class="blank-grid" id="blank-grid"></div><button type="button" class="secondary" id="blank-cancel">Cancel</button></dialog><script src="dictionary/enable-1.js"></script><script src="dictionary/enable-2.js"></script><script src="dictionary/enable-3.js"></script><script src="dictionary/enable-4.js"></script><script src="dictionary/enable-5.js"></script><script src="dictionary/enable-6.js"></script><script src="assets/tile-recordings.js?v=1"></script><script>
 // ===== Jargon pure rules engine =====
 /** Jargon pure game engine. No storage, analytics, network, DOM, or platform dependencies. */
 const SIZE = 15;
@@ -411,19 +411,39 @@ const humanBlocked=()=>handoff||botBusy||botTurn();
 let theme=safeStorage.get(THEME)||'sophisticated',draft=[],selected=null,swapping=false;
 const FEEDBACK_KEY='jargon-feedback-v1';
 let feedbackPrefs={sound:true,haptics:true};try{const p=JSON.parse(safeStorage.get(FEEDBACK_KEY)||'null');if(p){feedbackPrefs.sound=p.sound!==false;feedbackPrefs.haptics=p.haptics!==false;}}catch{}
-let audioContext=null;
-function unlockAudio(){if(!feedbackPrefs.sound)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext ||= new Audio();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});}catch{}}
-document.addEventListener('pointerdown',unlockAudio,{passive:true});document.addEventListener('keydown',unlockAudio);
-// Original synthesized wood percussion and short musical confirmations.
-const feedbackPatterns={pickup:[[880,.022,'triangle',.023]],place:[[530,.052,'triangle',.045],[220,.025,'sine',.025]],recall:[[390,.048,'triangle',.035]],shuffle:[[420,.032,'triangle',.023],[540,.032,'triangle',.023],[470,.032,'triangle',.023]],play:[[523,.075,'sine',.035],[659,.075,'sine',.035],[784,.13,'triangle',.028]],opponent:[[350,.042,'triangle',.025],[480,.045,'sine',.025]],finish:[[523,.085,'sine',.035],[659,.085,'sine',.035],[784,.09,'sine',.035],[1047,.18,'triangle',.027]],invalid:[[180,.07,'sine',.025]]};
-// Original short, damped stone impacts; no network samples or third-party audio.
-let stoneBuffer=null;
-function stoneImpact(kind){
- if(!stoneBuffer){const rate=audioContext.sampleRate;stoneBuffer=audioContext.createBuffer(1,Math.ceil(rate*.12),rate);const data=stoneBuffer.getChannelData(0);for(let i=0;i<data.length;i++){const t=i/rate;const n=(Math.random()*2-1)*Math.exp(-t/0.0028);const modes=[740,1670,2930,4380].reduce((v,h,j)=>v+Math.sin(2*Math.PI*h*t)*Math.exp(-t/(.017-j*.003))*(.25-j*.045),0);data[i]=(n*.35+modes)*Math.min(1,t/.0005);}}
- const offsets=kind==='shuffle'?[0,.045,.09,.15,.21]:kind==='recall'?[0,.055]:kind==='opponent'?[0,.065]:[0];
- for(const offset of offsets){const src=audioContext.createBufferSource(),gain=audioContext.createGain();src.buffer=stoneBuffer;src.playbackRate.value=.88+Math.random()*.24;gain.gain.value=kind==='pickup'?.07:kind==='shuffle'?.10:.15;src.connect(gain);gain.connect(audioContext.destination);src.onended=()=>{src.disconnect();gain.disconnect();};src.start(audioContext.currentTime+offset);}
+let audioContext=null,recordingLoad=null,recordings={},soundEpoch=0;
+const activeSounds=new Set(),lastRecording={};
+function prepareRecordings(){
+ if(!audioContext||!feedbackPrefs.sound)return Promise.resolve();
+ if(recordingLoad)return recordingLoad;
+ recordingLoad=Promise.allSettled(Object.entries(globalThis.JARGON_TILE_RECORDINGS||{}).map(async ([name,base64])=>{
+  const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
+  recordings[name]=await audioContext.decodeAudioData(bytes.buffer);
+ })).then(()=>undefined);
+ return recordingLoad;
 }
-function feedback(kind){try{if(feedbackPrefs.haptics&&typeof navigator.vibrate==='function')navigator.vibrate(kind==='finish'?[18,35,25]:kind==='play'?[12,25,12]:kind==='invalid'?24:kind==='opponent'?0:8);}catch{}if(!feedbackPrefs.sound||!audioContext||audioContext.state!=='running')return;try{if(['pickup','place','recall','shuffle','opponent'].includes(kind)){stoneImpact(kind);return;}const now=audioContext.currentTime;let offset=0;const pitch=kind==='place'||kind==='pickup'||kind==='recall'?.94+Math.random()*.12:1;for(const [frequency,duration,wave,volume] of feedbackPatterns[kind]||[]){const oscillator=audioContext.createOscillator(),gain=audioContext.createGain();oscillator.type=wave;oscillator.frequency.setValueAtTime(frequency*pitch,now+offset);if(wave==='triangle')oscillator.frequency.exponentialRampToValueAtTime(frequency*pitch*.72,now+offset+duration);gain.gain.setValueAtTime(.0001,now+offset);gain.gain.exponentialRampToValueAtTime(volume,now+offset+.004);gain.gain.exponentialRampToValueAtTime(.0001,now+offset+duration);oscillator.connect(gain);gain.connect(audioContext.destination);oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};oscillator.start(now+offset);oscillator.stop(now+offset+duration+.008);offset+=duration+.012;}}catch{}}
+function unlockAudio(){if(!feedbackPrefs.sound)return;try{const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return;audioContext ||= new Audio();if(audioContext.state==='suspended')audioContext.resume().catch(()=>{});prepareRecordings();}catch{}}
+document.addEventListener('pointerdown',unlockAudio,{passive:true});document.addEventListener('keydown',unlockAudio);
+function silenceTileSounds(){soundEpoch++;for(const src of activeSounds){try{src.stop();}catch{}}activeSounds.clear();}
+const soundFamilies={pickup:'draw',place:'lay',recall:'draw',shuffle:'shuffle',opponent:'lay',play:'knock',finish:'knock',invalid:'knock'};
+const soundVolumes={pickup:.26,place:.5,recall:.34,shuffle:.44,opponent:.29,play:.32,finish:.4,invalid:.16};
+function playRecording(kind){
+ if(!feedbackPrefs.sound||!audioContext)return;
+ const epoch=soundEpoch,requested=performance.now(),family=soundFamilies[kind];if(!family)return;
+ const play=()=>{if(epoch!==soundEpoch||!feedbackPrefs.sound||audioContext.state!=='running'||performance.now()-requested>250)return;
+  let names=Object.keys(recordings).filter(n=>n.startsWith(family+'-'));if(!names.length)return;
+  if(names.length>1)names=names.filter(n=>n!==lastRecording[family]);
+  const name=names[Math.floor(Math.random()*names.length)];lastRecording[family]=name;
+  if(activeSounds.size>=3){const oldest=activeSounds.values().next().value;try{oldest.stop();}catch{}activeSounds.delete(oldest);}
+  const source=audioContext.createBufferSource(),gain=audioContext.createGain();
+  source.buffer=recordings[name];source.playbackRate.value=.97+Math.random()*.06;gain.gain.value=soundVolumes[kind]||.3;
+  source.connect(gain);gain.connect(audioContext.destination);activeSounds.add(source);
+  source.onended=()=>{activeSounds.delete(source);source.disconnect();gain.disconnect();};
+  source.start();
+ };
+ if(Object.keys(recordings).some(n=>n.startsWith(family+'-')))play();else prepareRecordings().then(play).catch(()=>{});
+}
+function feedback(kind){try{if(feedbackPrefs.haptics&&typeof navigator.vibrate==='function')navigator.vibrate(kind==='finish'?[18,35,25]:kind==='play'?[12,25,12]:kind==='invalid'?24:kind==='opponent'?0:8);}catch{}try{if(feedbackPrefs.sound)playRecording(kind);}catch{}}
 function motionEnabled(){return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;}
 function animateElement(el,frames,timing){try{if(motionEnabled()&&el?.animate)el.animate(frames,timing);}catch{/* Visual feedback must not interrupt gameplay. */}}
 function rackPositions(){return new Map([...$('rack').children].map(el=>[el.dataset.tileId,el.getBoundingClientRect()]));}
@@ -475,7 +495,7 @@ viewport.addEventListener('pointermove',e=>{if(!touches.has(e.pointerId))return;
 function finishGesture(e){if(!touches.has(e.pointerId))return;touches.delete(e.pointerId);if(gestureUsed){suppressClickUntil=performance.now()+350;clearDrag();}if(touches.size<2)pinch=null;if(!touches.size){pan=null;gestureUsed=false;}}
 viewport.addEventListener('pointerup',finishGesture);viewport.addEventListener('pointercancel',finishGesture);viewport.addEventListener('lostpointercapture',finishGesture);window.addEventListener('blur',()=>{touches.clear();pinch=null;pan=null;gestureUsed=false;});
 const feedbackBar=document.createElement('div');feedbackBar.className='feedback-settings';feedbackBar.setAttribute('aria-label','Game feedback preferences');
-for(const [key,label] of [['sound','Sound'],['haptics','Haptics']]){const button=document.createElement('button');button.type='button';const supported=key==='sound'?!!(window.AudioContext||window.webkitAudioContext):typeof navigator.vibrate==='function';function refresh(){button.textContent=label+(supported?(feedbackPrefs[key]?' on':' off'):' unavailable');button.setAttribute('aria-pressed',String(supported&&feedbackPrefs[key]));button.disabled=!supported;}button.addEventListener('click',()=>{feedbackPrefs[key]=!feedbackPrefs[key];safeStorage.set(FEEDBACK_KEY,JSON.stringify(feedbackPrefs));refresh();if(feedbackPrefs[key]){unlockAudio();feedback('place');}});refresh();feedbackBar.append(button);}
+for(const [key,label] of [['sound','Sound'],['haptics','Haptics']]){const button=document.createElement('button');button.type='button';const supported=key==='sound'?!!(window.AudioContext||window.webkitAudioContext):typeof navigator.vibrate==='function';function refresh(){button.textContent=label+(supported?(feedbackPrefs[key]?' on':' off'):' unavailable');button.setAttribute('aria-pressed',String(supported&&feedbackPrefs[key]));button.disabled=!supported;}button.addEventListener('click',()=>{feedbackPrefs[key]=!feedbackPrefs[key];if(key==='sound'&&!feedbackPrefs.sound)silenceTileSounds();safeStorage.set(FEEDBACK_KEY,JSON.stringify(feedbackPrefs));refresh();if(feedbackPrefs[key]){unlockAudio();feedback('place');}});refresh();feedbackBar.append(button);}
 viewport.before(feedbackBar);
 // New-game options deliberately separate solo from local hot-seat.
 const menu=document.createElement('div');menu.className='zoom-controls';menu.innerHTML='<label for="game-mode">Opponent</label><select id="game-mode"><option value="local">Local player</option><option value="solo">Computer</option></select><label for="bot-level">Level</label><select id="bot-level"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select><button id="new-match" type="button">New game</button>';
