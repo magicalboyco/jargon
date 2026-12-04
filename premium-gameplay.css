@@ -180,3 +180,28 @@ body .block .points,body.playful .block .points{font-family:Georgia,'Times New R
 .move-feedback[data-state="valid"]{background:#e3eddf;color:#315332}
 .move-feedback[data-state="invalid"]{background:#f2ddda;color:#783d35}
 .sq.drop-target{box-shadow:inset 0 0 0 2px #28596e!important;outline-color:#28596e}
+
+/* Production art: separately authored material sprites, transparent live lettering. */
+body .block,body.playful .block,body.playful .block[data-color],#board .sq .block{
+ background:transparent url('assets/marble-piece.svg') center/100% 100% no-repeat;
+ box-shadow:none;border:0;border-radius:6px;
+}
+body .block .face,body.playful .block .face{
+ background:none;box-shadow:none;text-shadow:0 1px 0 #fff9;width:89%;height:83%;margin-top:-5%;font-weight:700;
+}
+body .block .points,body.playful .block .points{right:12%;bottom:15%;font-weight:700}
+body .block.selected,body.playful .block.selected{outline:2px solid #826137;outline-offset:1px;filter:drop-shadow(0 4px 3px #65472d48);transform:translateY(-4px)}
+#board .sq .block.placed{outline:1px solid #487a83;outline-offset:-1px}
+#board .sq.last-move .block{outline:1px solid #826137;outline-offset:-1px}
+.rack{background:transparent url('assets/wooden-tray.svg') center/100% 100% no-repeat;border:0;box-shadow:0 4px 9px #6b4b2933;min-height:0;padding:9px 8px 15px}
+.rack .block{filter:drop-shadow(0 2px 2px #4b341d66)}
+.board-wrap{background:linear-gradient(130deg,#94764c,#dfc69e 22%,#b99b70 43%,#edd9b3 76%,#947345);box-shadow:inset 0 0 0 1px #a1845c,inset 0 0 0 3px #eee0bf8c}
+.board,body.playful .board{border-color:#907752;box-shadow:0 0 0 1px #f3e0b2}
+#board .sq,body.playful #board .sq{box-shadow:inset 0 0 0 1px #66523812,inset 0 1px 0 #fff5;border-radius:2px!important}
+#board .sq .bonus{font-family:Georgia,'Times New Roman',serif;font-weight:700}
+.controls button{border:1px solid #b29b78;box-shadow:inset 0 1px #fff9,0 2px 0 #c4ae88;background:linear-gradient(#f8f0df,#e3d4b8);color:#594630}
+.controls .primary{background:linear-gradient(#986e39,#755026);border-color:#704b26;color:#fff9e9;box-shadow:inset 0 1px #ffffff35,0 2px 0 #5b3d21}
+.controls button:active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 1px 3px #6a4b2b30}
+.player,.player.active{box-shadow:inset 0 1px #fff8;border-color:#d2bea0}
+.player.active{border-color:#8a632d}
+#strength-text{line-height:1.5;font-weight:600;color:#57412b}
