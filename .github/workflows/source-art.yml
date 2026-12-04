@@ -1,0 +1,39 @@
+name: Production art source acquisition
+on:
+  push:
+    branches: [design/production-art]
+    paths: ['.github/workflows/source-art.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          mkdir -p source-review
+          curl -fL --retry 2 --max-time 60 'https://raw.githubusercontent.com/zuujis-cc0/opengameart-kenney-2d-art/bd6afa5afcddfdf5b9ab147dec172a6dbe2ea265/letter-tiles/assets_letterTiles_0/PNG/Marble/letter.png' -o source-review/kenney-marble-blank.png
+          test "$(git hash-object source-review/kenney-marble-blank.png)" = '5d30dac32716ea17f8fba5ea9ef06b4a95cbfc6f'
+          curl -fL --retry 2 --max-time 60 'https://raw.githubusercontent.com/zuujis-cc0/opengameart-kenney-2d-art/bd6afa5afcddfdf5b9ab147dec172a6dbe2ea265/letter-tiles/assets_letterTiles_0/License.txt' -o source-review/kenney-license.txt
+          test "$(git hash-object source-review/kenney-license.txt)" = '6e60f8ca77eb4d4ec63c47fbc7e0c497decfd4fa'
+          file source-review/kenney-marble-blank.png
+          sha256sum source-review/* > source-review/checksums.txt
+      - run: |
+          curl -fL --max-time 60 'https://opengameart.org/sites/default/files/sbs_-_2d_word_game_pack_1.zip' -o /tmp/word-pack.zip
+          python3 - <<'PY'
+          import zipfile, pathlib
+          with zipfile.ZipFile('/tmp/word-pack.zip') as z:
+              names=z.namelist()
+              pathlib.Path('source-review/sbs-inventory.txt').write_text('\n'.join(names))
+              print('Archive entries:', len(names))
+              print('\n'.join(n for n in names if any(t in n.lower() for t in ['marble','stone','board','license']))[:12000])
+              pathlib.Path('source-review/sbs-archive.zip').write_bytes(pathlib.Path('/tmp/word-pack.zip').read_bytes())
+          PY
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-art-source-review
+          path: source-review/
+          if-no-files-found: error
+          retention-days: 7
