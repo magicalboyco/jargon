@@ -1,0 +1,56 @@
+name: Acquire openly licensed public domino previews
+on:
+  push:
+    branches: [design/production-art]
+    paths: ['.github/workflows/source-domino-audio.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - run: |
+          mkdir -p domino-review
+          python3 - <<'PY'
+          import html, json, pathlib, re, urllib.request, urllib.parse, hashlib
+          # Only public, explicitly published preview files. Never request account-only originals.
+          sounds = [('Macif',329098),('Macif',329099),('Macif',329100),('UnycodeAdmin',705347),('UnycodeAdmin',705348),('UnycodeAdmin',705350),('Detective_Lemons',785585)]
+          out=pathlib.Path('domino-review')
+          manifest=[]
+          for creator, sid in sounds:
+              page=f'https://freesound.org/people/{creator}/sounds/{sid}/'
+              try:
+                  req=urllib.request.Request(page,headers={'User-Agent':'Jargon asset provenance review'})
+                  with urllib.request.urlopen(req,timeout=12) as response:
+                      markup=html.unescape(response.read(2000000).decode('utf-8','replace')).replace('\\/','/')
+                  if not re.search(r'(?:creativecommons\.org/publicdomain/zero/1\.0|Creative Commons 0|CC0 1\.0)',markup,re.I):
+                      raise ValueError('CC0 evidence absent on fetched page')
+                  matches=re.findall(r'(?:https?://[^\s"<>]+|/data/previews/[^\s"<>]+)',markup)
+                  choices=[]
+                  for raw in matches:
+                      url=urllib.parse.urljoin(page,raw)
+                      p=urllib.parse.urlparse(url)
+                      if p.hostname in ('freesound.org','cdn.freesound.org','www.freesound.org') and re.search(fr'/previews/\d+/{sid}_\d+-(?:hq|lq)\.(?:mp3|ogg)$',p.path):
+                          choices.append(url)
+                  if not choices: raise ValueError('No public preview URL exposed by page')
+                  chosen=sorted(set(choices),key=lambda s:('-hq.mp3' not in s,'-hq' not in s,s))[0]
+                  with urllib.request.urlopen(chosen,timeout=15) as response:
+                      raw=response.read(8000001)
+                      if len(raw)>8000000 or not raw: raise ValueError('Unexpected preview size')
+                      if not ('audio' in response.headers.get('Content-Type','') or raw.startswith(b'OggS') or raw.startswith(b'ID3') or raw[:1]==b'\xff'): raise ValueError('Not an audio response')
+                  name=f'{sid}.{chosen.rsplit(".",1)[1]}'
+                  (out/name).write_bytes(raw)
+                  row={'creator':creator,'id':sid,'source':page,'preview':chosen,'license':'CC0 1.0','file':name,'sha256':hashlib.sha256(raw).hexdigest()}
+                  manifest.append(row)
+                  print('ACQUIRED',sid,len(raw),row['sha256'])
+              except Exception as exc:
+                  print('UNAVAILABLE',sid,str(exc))
+          (out/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          print('Acquired public previews:',len(manifest),'of',len(sounds))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: licensed-domino-previews
+          path: domino-review/
+          retention-days: 7
