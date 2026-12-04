@@ -4,7 +4,7 @@
 const SIZE = 15;
 const RACK_SIZE = 7;
 const BINGO = 40;
-const RULES_VERSION = 'jargon-alpha-1';
+const RULES_VERSION = 'jargon-classic-map-2';
 const DISTRIBUTION = {
     A: [9, 1], B: [2, 3], C: [2, 3], D: [4, 2], E: [12, 1], F: [2, 4], G: [3, 2], H: [2, 4], I: [9, 1], J: [1, 8], K: [1, 5], L: [4, 1], M: [2, 3], N: [6, 1], O: [8, 1], P: [2, 3], Q: [1, 10], R: [6, 1], S: [4, 1], T: [6, 1], U: [4, 1], V: [2, 4], W: [2, 4], X: [1, 8], Y: [2, 4], Z: [1, 10], '?': [2, 0]
 };
@@ -23,7 +23,18 @@ function bonuses() {
     set(7, 7, 'DW');
     return a;
 }
-const PREMIUM = bonuses();
+const LEGACY_PREMIUM = bonuses();
+function classicBonuses(){
+ const a=Array.from({length:SIZE},()=>Array(SIZE).fill(null));
+ const set=(r,c,b)=>{for(const [x,y] of [[r,c],[r,14-c],[14-r,c],[14-r,14-c],[c,r],[c,14-r],[14-c,r],[14-c,14-r]])a[x][y]=b;};
+ for(const [r,c] of [[0,0],[0,7]])set(r,c,'TW');
+ for(const [r,c] of [[1,1],[2,2],[3,3],[4,4],[7,7]])set(r,c,'DW');
+ for(const [r,c] of [[1,5],[5,5]])set(r,c,'TL');
+ for(const [r,c] of [[0,3],[2,6],[3,7],[6,6]])set(r,c,'DL');
+ return a;
+}
+const PREMIUM=classicBonuses();
+function premiumsFor(state){return state.rulesVersion===RULES_VERSION?PREMIUM:LEGACY_PREMIUM;}
 function fullBag() { let id = 1; return Object.entries(DISTRIBUTION).flatMap(([letter, [count, points]]) => Array.from({ length: count }, () => ({ id: id++, letter, points, blank: letter === '?' }))); }
 function shuffled(items, rand) { const a = [...items]; for (let i = a.length - 1; i > 0; i--) {
     const u = rand();
@@ -57,11 +68,11 @@ function buildWord(board, r, c, axis) {
     return sq;
 }
 function wordLetters(board, sq) { return sq.map(x => board[x.row][x.col].as).join(''); }
-function scoreWord(board, sq, newPositions) {
+function scoreWord(board, sq, newPositions, premiums) {
     let letterSum = 0, wordMult = 1;
     for (const { row, col } of sq) {
         const cell = board[row][col];
-        const bonus = newPositions.has(key(row, col)) ? PREMIUM[row][col] : null;
+        const bonus = newPositions.has(key(row, col)) ? premiums[row][col] : null;
         letterSum += cell.tile.points * (bonus === 'DL' ? 2 : bonus === 'TL' ? 3 : 1);
         wordMult *= bonus === 'DW' ? 2 : bonus === 'TW' ? 3 : 1;
     }
@@ -144,7 +155,7 @@ function play(state, move, check, rand = Math.random) {
                 }
             }
         }
-        entries = all.map(squares => ({ word: wordLetters(next.board, squares), squares, score: scoreWord(next.board, squares, positions) }));
+        entries = all.map(squares => ({ word: wordLetters(next.board, squares), squares, score: scoreWord(next.board, squares, positions, premiumsFor(state)) }));
         assert(entries.every(w => check(w.word)), 'One or more words are not in the selected dictionary: ' + entries.filter(w => !check(w.word)).map(w => w.word).join(', '));
         gain = entries.reduce((n, w) => n + w.score, 0) + (ps.length === RACK_SIZE ? BINGO : 0);
         next.scores[player] += gain;
@@ -168,7 +179,7 @@ function play(state, move, check, rand = Math.random) {
     return { state: next, score: gain, words: entries };
 }
 function viewFor(state, player) {
-    return { board: state.board.map(row => row.map(c => c ? { letter: c.as, points: c.tile.points, owner: c.owner } : null)), rack: state.racks[player].map(t => ({ ...t })), opponentTileCount: state.racks[(1 - player)].length, bagCount: state.bag.length, scores: state.scores, turn: state.turn, finished: state.finished, winner: state.winner, history: state.history, rulesVersion: state.rulesVersion, dictionaryVersion: state.dictionaryVersion, premiums: PREMIUM };
+    return { board: state.board.map(row => row.map(c => c ? { letter: c.as, points: c.tile.points, owner: c.owner } : null)), rack: state.racks[player].map(t => ({ ...t })), opponentTileCount: state.racks[(1 - player)].length, bagCount: state.bag.length, scores: state.scores, turn: state.turn, finished: state.finished, winner: state.winner, history: state.history, rulesVersion: state.rulesVersion, dictionaryVersion: state.dictionaryVersion, premiums: premiumsFor(state) };
 }
 
 
