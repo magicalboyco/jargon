@@ -1,0 +1,38 @@
+name: Convert recorded effects for browser compatibility
+on:
+  push:
+    branches: [design/production-art]
+    paths: ['.github/workflows/convert-recordings.yml']
+permissions:
+  contents: read
+jobs:
+  convert:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import base64, json, pathlib, subprocess
+          s=pathlib.Path('assets/tile-recordings.js').read_text()
+          data=json.loads(s.split('Object.freeze(',1)[1].rsplit(');',1)[0])
+          assert len(data)==9
+          out=pathlib.Path('recording-review')
+          out.mkdir(exist_ok=True)
+          result={}
+          for name,value in data.items():
+              raw=base64.b64decode(value,validate=True)
+              src=out/(name+'.m4a')
+              dst=out/(name+'.mp3')
+              src.write_bytes(raw)
+              subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(src),'-ac','1','-ar','44100','-codec:a','libmp3lame','-b:a','64k',str(dst)],check=True)
+              encoded=base64.b64encode(dst.read_bytes()).decode()
+              result[name]=encoded
+              print('RECORDING_MP3 '+name+' '+encoded)
+          (out/'tile-recordings.js').write_text('/* CC0 Kenney Casino Audio; AAC edits from johnmorrisdotca/domino; transcoded to MP3 for Chromium and WebKit. */\n'+'globalThis.JARGON_TILE_RECORDINGS=Object.freeze('+json.dumps(result,indent=2)+');\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: browser-compatible-recordings
+          path: recording-review/
+          retention-days: 7
