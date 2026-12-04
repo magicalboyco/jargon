@@ -1,7 +1,7 @@
 name: Jargon gameplay regression
 on:
   push:
-    branches: [dev/gameplay-foundation, design/premium-gameplay, design/marble-edition, main]
+    branches: [dev/gameplay-foundation, design/premium-gameplay, design/marble-edition, design/production-art, main]
   pull_request:
     branches: [main]
 permissions:
