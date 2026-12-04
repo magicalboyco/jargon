@@ -491,6 +491,21 @@ options.append(optionsLabel,optionsBody);
 document.querySelector('.scorebar').after(options);
 optionsBody.append(menu,zoomBar,feedbackBar,onlineLobby);
 $('new-match').addEventListener('click',()=>{options.open=false;});
-render();if(botTurn())scheduleBot();say(!dictionaryAvailable()?'Dictionary unavailable. Reload to continue.':state.dictionaryVersion==='starter-demo-1'&&ENABLE_READY?'Existing match uses starter words. Start a new match to use ENABLE.':'Select a tile, then tap the board to place it.');
+// Compute a safe board width from the actual rendered non-board UI.
+const gameShell=document.querySelector('.game'),primaryControls=document.querySelector('.controls');
+function fitBoard(){
+ if(options.open)return;
+ const h=window.visualViewport&&window.visualViewport.scale===1?window.visualViewport.height:window.innerHeight;
+ const nonBoard=primaryControls.getBoundingClientRect().bottom+window.scrollY-viewport.getBoundingClientRect().height;
+ const available=Math.max(240,Math.floor(h-nonBoard-12));
+ const fit=Math.min(gameShell.clientWidth,available);
+ if(gameShell.style.getPropertyValue('--board-fit')!==fit+'px'){gameShell.style.setProperty('--board-fit',fit+'px');if(zoom>1)viewport.style.maxHeight=viewport.clientWidth+'px';}
+}
+let fitFrame=0;
+function requestBoardFit(){if(fitFrame)return;fitFrame=requestAnimationFrame(()=>{fitFrame=0;fitBoard();});}
+window.addEventListener('resize',requestBoardFit);window.visualViewport?.addEventListener('resize',requestBoardFit);
+options.addEventListener('toggle',requestBoardFit);
+if(typeof ResizeObserver==='function'){const fitObserver=new ResizeObserver(requestBoardFit);for(const el of [document.querySelector('.top'),document.querySelector('.scorebar'),document.querySelector('.rack-area'),options,gameShell])fitObserver.observe(el);}
+render();fitBoard();if(botTurn())scheduleBot();say(!dictionaryAvailable()?'Dictionary unavailable. Reload to continue.':state.dictionaryVersion==='starter-demo-1'&&ENABLE_READY?'Existing match uses starter words. Start a new match to use ENABLE.':'Select a tile, then tap the board to place it.');
 if(!safeStorage.set('__jargon_storage_check','1'))say('You can play here, but this file viewer may not save progress. For reliable saving, open Jargon in Safari.');else safeStorage.remove('__jargon_storage_check');
 </script></body></html>
