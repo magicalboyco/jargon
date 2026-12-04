@@ -233,3 +233,36 @@ button .hud-icon{display:inline-block;width:15px;height:15px;vertical-align:midd
  .assistance .strategy-bar button{min-width:80px;min-height:40px}
  .game-options{padding-inline:0}
 }
+
+/* Board-first sizing: never shrink the board just to squeeze the rack above the fold. */
+.board-viewport{width:100%;max-width:100%;margin-inline:auto}
+@media(max-width:1199px),(orientation:portrait){
+ .shell{max-width:min(880px,100%)}
+ .game-layout{grid-template-columns:minmax(0,1fr)}
+ .game{display:block;padding:0}
+ .sidebar{display:grid;grid-template-columns:1fr 1fr}
+ .board-viewport{max-width:100%}
+}
+@media(max-width:520px){.sidebar{grid-template-columns:1fr}.shell{padding-inline:4px}.board-wrap{padding:4px}}
+@media(min-width:1050px) and (orientation:landscape){
+ .shell{max-width:1440px}
+ .game-layout{grid-template-columns:minmax(0,1fr);gap:16px}
+ .game{display:grid;grid-template-columns:minmax(0,1fr) minmax(285px,30%);column-gap:12px;padding:0 8px 8px;align-items:start}
+ .scorebar,.game-options{grid-column:1/-1}
+ .board-viewport{grid-column:1;grid-row:3;width:100%;max-width:min(100%,max(640px,calc(100dvh - 130px)));align-self:start}
+ .rack-area{grid-column:2;grid-row:3;min-width:0;padding:12px 8px 18px;border:1px solid #ccb697;border-radius:10px}
+ .rack{max-width:100%;gap:4px;padding:9px 5px 13px}
+ .rack .block{width:min(13%,64px);font-size:clamp(22px,2.5vw,32px)}
+ .controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+ .controls .primary{grid-column:1/-1;min-height:48px}
+ .sidebar{display:grid;grid-template-columns:1fr 1fr}
+}
+/* Exact destination cells: high-contrast outline and a non-color dashed cue. */
+#board .sq.hint-target::after{
+ content:"";position:absolute;inset:1px;z-index:3;pointer-events:none;
+ border:2px dashed #075b58;border-radius:2px;box-shadow:0 0 0 1px #fff8e5,inset 0 0 0 1px #fff8e5;
+}
+#board .sq.hint-start::after{border-style:solid}
+#board .sq.hint-target:not(:has(.block)){background-color:#bce0d1;color:#123f3c}
+#board .sq.hint-target:focus-visible{outline:3px solid #19455d;outline-offset:-1px}
+#board .sq.hint-target.drop-target::after{border-color:#1d5e8c;border-style:solid}
