@@ -19,13 +19,15 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   assert.ok(Math.abs(board.width-board.height)<4,'square board');
   assert.ok(controls.y+controls.height<=viewport.height+8,'primary actions fit viewport '+JSON.stringify({viewport,controls}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
-  const geometry=await page.evaluate(()=>{const el=document.querySelector('#board .sq');const style=getComputedStyle(el);const rect=el.getBoundingClientRect();const tiles=[...document.querySelectorAll('#rack .block')];return {radius:parseFloat(style.borderTopLeftRadius),w:rect.width,h:rect.height,fonts:tiles.map(t=>getComputedStyle(t).fontFamily),faces:tiles.map(t=>getComputedStyle(t.querySelector('.face')).backgroundImage),inks:tiles.map(t=>getComputedStyle(t).color),premium:document.querySelectorAll('#board .sq[class*="premium-"]').length};});
+  const geometry=await page.evaluate(()=>{const el=document.querySelector('#board .sq');const style=getComputedStyle(el);const rect=el.getBoundingClientRect();const tiles=[...document.querySelectorAll('#rack .block')];return {radius:parseFloat(style.borderTopLeftRadius),w:rect.width,h:rect.height,fonts:tiles.map(t=>getComputedStyle(t).fontFamily),faces:tiles.map(t=>getComputedStyle(t).backgroundImage),inks:tiles.map(t=>getComputedStyle(t).color),premium:document.querySelectorAll('#board .sq[class*="premium-"]').length};});
   assert.ok(geometry.radius<=3&&geometry.radius<geometry.w/4,'not circular');
   assert.ok(Math.abs(geometry.w-geometry.h)<2,'square cells');
   assert.equal(geometry.premium,61);
   assert.ok(geometry.fonts.every(f=>f.includes('Georgia')),'uniform serif');
-  assert.ok(geometry.faces.every(f=>f.includes('marble-veins.svg')),'marble texture');
+  assert.ok(geometry.faces.every(f=>f.includes('marble-piece.svg')),'dimensional marble tile asset');
   assert.equal(new Set(geometry.inks).size,1,'uniform tile lettering');
+  assert.ok((await page.locator('#rack').evaluate(el=>getComputedStyle(el).backgroundImage)).includes('wooden-tray.svg'),'tray art');
+  for(const asset of ['marble-piece.svg','wooden-tray.svg']){const response=await page.request.get('http://127.0.0.1:8000/assets/'+asset);assert.ok(response.ok(),'asset served '+asset);assert.match(await response.text(),/<svg/);}
   const tile=page.locator('#rack .block').filter({hasText:/[A-Z]/}).first();
   await tile.click();await page.locator('#board .sq.center').click();
   assert.equal(await page.locator('#board .sq .placed').count(),1);
