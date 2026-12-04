@@ -51,6 +51,16 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   const colors=await page.evaluate(()=>[...document.querySelectorAll('#board .sq')].reduce((a,x)=>{const k=[...x.classList].find(c=>c.startsWith('premium-'))||'plain';a[k]=getComputedStyle(x).backgroundColor;return a;},{}));
   for(const key of ['premium-DL','premium-TL','premium-DW','premium-TW'])assert.notEqual(colors[key],colors.plain,'bonus color '+key);
   assert.equal(new Set(Object.values(colors)).size,5,'four distinct premium colors plus plain');
+  assert.equal(await page.locator('#theme .hud-icon').count(),1);
+  assert.equal(await page.locator('#play .hud-icon').count(),1);
+  if(viewport.width===390){
+   await page.evaluate(()=>{state=createGame(()=>.5,DICTIONARY_VERSION);state.racks[0]=[{id:101,letter:'A',points:1,blank:false},{id:102,letter:'T',points:1,blank:false}];draft=[];selected=null;render();});
+   await page.locator('#strategic-hint').click();
+   await page.waitForFunction(()=>!analysisBusy&&!!analysisState,{},{timeout:12000});
+   assert.match(await page.locator('#strength-text').innerText(),/Try a .*Potential score:/);
+   assert.equal(await page.locator('#strength-meter').isVisible(),false);
+   assert.equal(await page.locator('#board .placed').count(),0);
+  }
   await page.locator('.game-options summary').click();assert.equal(await page.locator('#game-mode').isVisible(),true);
   await page.locator('#game-mode').selectOption('solo');assert.equal(await page.locator('#bot-level').isEnabled(),true);
   await page.locator('.game-options summary').click();
