@@ -18,3 +18,7 @@ UnycodeAdmin's [Domino Sounds](https://freesound.org/people/UnycodeAdmin/packs/3
 - [shuffle_.mp3](https://freesound.org/people/UnycodeAdmin/sounds/705352/) (5.512 s) — alternate shuffle material.
 
 The original download links require a Freesound login. No recording has been acquired, auditioned, or installed. Do not claim this audio pass complete until the locally bundled recorded clips are tested, and do not silently substitute another synthesized effect.
+
+## Integrated recording alternative (2026-12-04)
+
+Kenney Casino Audio 1.1, CC0: https://kenney.nl/assets/casino-audio. Nine short recorded poker-chip impacts, not literal domino or mahjong recordings, were acquired from https://github.com/johnmorrisdotca/domino/blob/9754058f/src/sounds.ts, with provenance and individual source file mapping in https://github.com/johnmorrisdotca/domino/blob/9754058f/CREDITS.md. Upstream data blob c60e2eace9e5d1f9bc945bd769b1bd2c0c385328. AAC cuts are unchanged; audio module is local, with no external fetch. The source labels draw-1/2, lay-1/2/3, shuffle-1/2, knock-1/2 are preserved. Replaces synthesized tile effects. Playback variation, three-voice cap and immediate mute implemented. Must verify decode and actual listening experience; literal domino/mahjong recordings remain preferred if acquired. Do not mistake the AI-generated SFXMint catalogue for field recordings.
