@@ -22,3 +22,11 @@ The original download links require a Freesound login. No recording has been acq
 ## Integrated recording alternative (2026-12-04)
 
 Kenney Casino Audio 1.1, CC0: https://kenney.nl/assets/casino-audio. Nine short recorded poker-chip impacts, not literal domino or mahjong recordings, were acquired from https://github.com/johnmorrisdotca/domino/blob/9754058f/src/sounds.ts, with provenance and individual source file mapping in https://github.com/johnmorrisdotca/domino/blob/9754058f/CREDITS.md. Upstream data blob c60e2eace9e5d1f9bc945bd769b1bd2c0c385328. AAC cuts are unchanged; audio module is local, with no external fetch. The source labels draw-1/2, lay-1/2/3, shuffle-1/2, knock-1/2 are preserved. Replaces synthesized tile effects. Playback variation, three-voice cap and immediate mute implemented. Must verify decode and actual listening experience; literal domino/mahjong recordings remain preferred if acquired. Do not mistake the AI-generated SFXMint catalogue for field recordings.
+
+## Genuine domino foley — additional candidates
+
+Macif, all explicitly CC0 at original Freesound pages, recorded with Rode M1 microphone:
+- https://freesound.org/people/Macif/sounds/329098/ — 35.650 s, repeated tile-to-tile clacks; potential multiple impact variations.
+- https://freesound.org/people/Macif/sounds/329099/ — 23.755 s, repeated table placements.
+- https://freesound.org/people/Macif/sounds/329100/ — 12.202 s, additional table placements.
+Original downloads require login. No audio acquired or auditioned from these pages yet. Prefer isolated dry impacts from one recording set, and compare against the integrated Kenney chip sounds.
