@@ -7,7 +7,7 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
  for(const viewport of [{width:390,height:844},{width:768,height:1024},{width:1024,height:1366},{width:1440,height:900}]){
   const page=await browser.newPage({viewport,deviceScaleFactor:1});
   try {
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('Browser exception:',e.message);});
   await page.goto('http://127.0.0.1:8000/',{waitUntil:'load'});
   await page.locator('#rack .block').first().waitFor();
   assert.equal(await page.locator('#board .sq').count(),225);
@@ -17,6 +17,8 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   await page.waitForFunction(()=>document.querySelector('.controls').getBoundingClientRect().bottom<=innerHeight+8,{},{timeout:3000});
   const board=await page.locator('#board').boundingBox(),controls=await page.locator('.controls').boundingBox();
   assert.ok(Math.abs(board.width-board.height)<4,'square board');
+  if(viewport.width>=1200){assert.ok(board.width>=540,'desktop board uses available space');const rack=await page.locator('.rack-area').boundingBox();assert.ok(rack.x>=board.x+board.width,'desktop tray is beside board');}
+  assert.ok(await page.locator('#board .sq.premium-DL .bonus').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=8),'readable premium labels');
   assert.ok(controls.y+controls.height<=viewport.height+8,'primary actions fit viewport '+JSON.stringify({viewport,controls}));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'no horizontal page overflow');
   const geometry=await page.evaluate(()=>{const el=document.querySelector('#board .sq');const style=getComputedStyle(el);const rect=el.getBoundingClientRect();const tiles=[...document.querySelectorAll('#rack .block')];return {radius:parseFloat(style.borderTopLeftRadius),w:rect.width,h:rect.height,fonts:tiles.map(t=>getComputedStyle(t).fontFamily),faces:tiles.map(t=>getComputedStyle(t).backgroundImage),inks:tiles.map(t=>getComputedStyle(t).color),premium:document.querySelectorAll('#board .sq[class*="premium-"]').length};});
@@ -36,11 +38,14 @@ for (const [engine,browserType] of [['Chromium',chromium],['WebKit',webkit]]) {
   await page.waitForFunction(()=>Object.keys(recordings).length===9,{},{timeout:8000});
   assert.ok(await page.evaluate(()=>Object.values(recordings).every(b=>b.duration>0&&b.duration<1.2)));
   assert.ok(await page.evaluate(()=>Object.keys(globalThis.JARGON_TILE_RECORDINGS).length===9));
+  await page.waitForFunction(()=>audioContext.state==='running');
+  assert.ok(await page.evaluate(()=>{silenceTileSounds();playRecording('place');const first=lastRecording.lay;playRecording('place');const second=lastRecording.lay;for(let i=0;i<6;i++)playRecording('shuffle');return !!first&&!!second&&first!==second&&activeSounds.size===3;}),'actual sample playback, variation, bounded overlap');
   await page.locator('.game-options summary').click();
   const soundButton=page.getByRole('button',{name:'Sound on',exact:true});
   await soundButton.click();
   assert.equal(await page.evaluate(()=>feedbackPrefs.sound),false);
   assert.equal(await page.evaluate(()=>activeSounds.size),0);
+  assert.equal(await page.evaluate(()=>{playRecording('place');return activeSounds.size;}),0,'muted playback blocked');
   await page.getByRole('button',{name:'Sound off',exact:true}).click();
   assert.equal(await page.evaluate(()=>feedbackPrefs.sound),true);
   await page.locator('.game-options summary').click();
