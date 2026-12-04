@@ -8,3 +8,13 @@ Original synthesized stone impacts are implemented as a local fallback. No downl
 - [Ceramic clack / glass hit — SamsterBirdies](https://freesound.org/people/SamsterBirdies/sounds/745291/): ceramic impact, 0.391 s.
 
 Original downloads require login. Audition original samples before choosing; trim and level match locally, save provenance and CC0 license, bundle rather than hotlink. Preserve sound toggle and silence preference. Do not use proprietary game audio.
+
+## Production art pass: coherent real domino recording set
+
+UnycodeAdmin's [Domino Sounds](https://freesound.org/people/UnycodeAdmin/packs/39437/) is the preferred first audition: same recorder and source collection. Individual source pages explicitly list CC0.
+- [dom_play.mp3](https://freesound.org/people/UnycodeAdmin/sounds/705347/) (0.223 s) — placement and opponent placement.
+- [domino_draw.mp3](https://freesound.org/people/UnycodeAdmin/sounds/705348/) (3.214 s) — select isolated clicks for pickup and recall.
+- [domino_ruffle.mp3](https://freesound.org/people/UnycodeAdmin/sounds/705350/) (3.318 s) — trim a short rack shuffle.
+- [shuffle_.mp3](https://freesound.org/people/UnycodeAdmin/sounds/705352/) (5.512 s) — alternate shuffle material.
+
+The original download links require a Freesound login. No recording has been acquired, auditioned, or installed. Do not claim this audio pass complete until the locally bundled recorded clips are tested, and do not silently substitute another synthesized effect.
