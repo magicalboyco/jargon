@@ -143,3 +143,40 @@ body.playful .sq.premium-TW{background:var(--tw);color:#fff}
  .sq .block,body.playful .sq .block{font-size:clamp(10px,4.1cqw,32px)}
  .sq .block .points,body.playful .sq .block .points{font-size:clamp(5px,1.15cqw,10px)}
 }
+
+/* Marble edition: approved uniform ivory stone, classic framed board. */
+:root,body.playful{--stage:#ede6da;--stage-deep:#e4d9c8;--surface:#f6efe3;--surface-high:#e8dac3;--ink:#392c24;--muted:#65574b;--accent:#805b2a;--accent-ink:#fffaf0;--blue:#33647b;--focus:#28596e;--board-bed:#ded0b7;--square:#c5b596;--square-edge:#a99a80;--tile-ink:#493325;--wood-light:#faf6eb;--wood-mid:#eee7d9;--wood-edge:#b5a18a;--dl:#a9c7d4;--tl:#477d81;--dw:#e3a9a2;--tw:#a8473e;--shadow:0 9px 24px #6a4c2b22;--radius:12px}
+body.playful{--board-bed:#d8cbb7;--square:#c8baa3;--dl:#a0c7dc;--tl:#326e83;--dw:#e6a59d;--tw:#a63237}
+body{background:linear-gradient(125deg,#f4efe8,#e6ddce);color:var(--ink)}
+.top h1{font-family:Georgia,'Times New Roman',serif;letter-spacing:.035em;font-weight:700}
+.game{border-color:#bfa98b}
+.player,.player.active,.game-options>summary{background:#eee1ca}
+.player.active{border-color:#8a632d}
+.player::before{background:#d9c6a6}
+.icon-button,.options-body button,.options-body select{border-color:#c8b69b}
+.board-viewport{background:#e1d2b6;border:0}
+.board-wrap{background:linear-gradient(135deg,#b68b58,#e4c99b 40%,#a87d47);padding:clamp(4px,1vw,10px)}
+.board,body.playful .board{background:#f0e4cf;gap:1px;padding:1px;border:1px solid #a78e69;border-radius:2px}
+#board .sq,body.playful #board .sq{border-radius:2px!important;min-width:0;min-height:0;padding:0;aspect-ratio:1;box-shadow:inset 0 1px 0 #fff4,inset 0 -1px 0 #786d551f;background:var(--square)}
+#board .sq.premium-DL,body.playful #board .sq.premium-DL{background:var(--dl);color:#243f4b}
+#board .sq.premium-TL,body.playful #board .sq.premium-TL{background:var(--tl);color:#fff}
+#board .sq.premium-DW,body.playful #board .sq.premium-DW{background:var(--dw);color:#63342e}
+#board .sq.premium-TW,body.playful #board .sq.premium-TW{background:var(--tw);color:#fff}
+#board .sq .bonus{font-weight:800;letter-spacing:0}
+body .block,body.playful .block,body.playful .block[data-color]{--wood-light:#faf6eb;--wood-mid:#eee7dc;--wood-edge:#ad9a83;--tile-ink:#493325;color:var(--tile-ink);font-family:Georgia,'Times New Roman',serif;font-weight:700;background:linear-gradient(145deg,#fffaf0,#e0d5c2 80%,#b4a18a);border:0;border-radius:5px;box-shadow:0 2px 0 #ae9b80,0 4px 5px #61472e38,inset 0 1px 0 #fff}
+body .block .face,body.playful .block .face{font-family:inherit;border:0;border-radius:inherit;width:94%;height:94%;background-image:url('assets/marble-veins.svg'),linear-gradient(145deg,#fdfaf4,#e8dfd0);background-size:160% 160%,100% 100%;background-position:0% 10%,center;background-repeat:no-repeat;text-shadow:0 1px #fff8;box-shadow:inset 0 1px 1px #fff9}
+body .block[data-color="1"] .face{background-position:100% 0%,center}
+body .block[data-color="2"] .face{background-position:0% 100%,center}
+body .block[data-color="3"] .face{background-position:100% 100%,center}
+body .block .points,body.playful .block .points{font-family:Georgia,'Times New Roman',serif;font-weight:700;color:#493325}
+#board .sq .block{border-radius:2px;box-shadow:inset 0 1px 0 #fff9,inset 0 -2px 0 #b4a18a}
+#board .sq.last-move .block,#board .sq .block.placed{outline-color:#487a83}
+.rack{background:linear-gradient(180deg,#a77d4b,#d8b67b 30%,#bd995f);border-bottom-color:#87633b;box-shadow:inset 0 3px 5px #60462340}
+.rack-area{background:linear-gradient(#f6efe3,#e8dac3)}
+.controls .primary,.primary{box-shadow:0 3px 0 #694619}
+.strategy-bar button{border-color:#bfae93;color:#594b3d}
+.panel,.panel.small,.panel.small.privacy{border-color:#c7b79d!important}
+.panel .danger{color:#8f3535}
+.move-feedback[data-state="valid"]{background:#e3eddf;color:#315332}
+.move-feedback[data-state="invalid"]{background:#f2ddda;color:#783d35}
+.sq.drop-target{box-shadow:inset 0 0 0 2px #28596e!important;outline-color:#28596e}
